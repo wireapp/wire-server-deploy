@@ -117,8 +117,16 @@ pull_charts() {
     # not depend on the chart's own name
     untar_dir=$(mktemp -d)
     helm pull --version "$version" --untar --untardir "$untar_dir" "$chart_ref"
+    # helm also creates an empty dir named after the OCI reference when it
+    # differs from the chart name (wire-webapp vs webapp): take the dir that
+    # holds Chart.yaml
+    chart_yaml=("$untar_dir"/*/Chart.yaml)
+    if [[ ${#chart_yaml[@]} -ne 1 || ! -f "${chart_yaml[0]}" ]]; then
+      echo "Expected exactly one chart in $untar_dir for $chart_ref, found: ${chart_yaml[*]}" >&2
+      exit 1
+    fi
     rm -rf "${OUTPUT_DIR:?}/charts/${name}"
-    mv "$untar_dir"/* "${OUTPUT_DIR}/charts/${name}"
+    mv "$(dirname "${chart_yaml[0]}")" "${OUTPUT_DIR}/charts/${name}"
     rm -rf "$untar_dir"
   done
   echo "Pulling charts done."
