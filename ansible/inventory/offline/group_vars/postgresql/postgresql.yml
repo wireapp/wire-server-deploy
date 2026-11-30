@@ -54,7 +54,7 @@ postgresql_use_repository: false  # Set to true to use local packages from urls
 postgresql_pkgs:
   - name: libpq5
     url: "{{ binaries_url }}/libpq5_18.3-1.pgdg22.04+1_amd64.deb"
-    checksum: "sha256:54e4ab2606aea5525bfd1a99b6e1b143458caced07bd840ccb46a69cad61f341"
+    checksum: "sha256:06dbcee7e5430a50e71aee28aa83b6aad0325756b67390831f7dbfa5839c9630"
   - name: postgresql-client-common
     url: "{{ binaries_url }}/postgresql-client-common_291.pgdg22.04+1_all.deb"
     checksum: "sha256:a5349a75cae9ccb1c118e58e539e3e275394def728cb193b39bb36275a721254"
@@ -78,4 +78,4 @@ postgresql_pkgs:
     checksum: "sha256:f4efae9acf2fbfb5f5af43b8b812e2925d611fca1c48925276abc64116766128"
   - name: postgresql-17-repmgr
     url: "{{ binaries_url }}/postgresql-17-repmgr_5.5.0+debpgdg-3.pgdg22.04+1_amd64.deb"
-    checksum: "sha256:06dbcee7e5430a50e71aee28aa83b6aad0325756b67390831f7dbfa5839c9630"
+    checksum: "sha256:d8c2d333d7444b88a28f9f1cc8cf351a1120b8856a26940b21e256f80deefd84"
