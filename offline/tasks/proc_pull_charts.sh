@@ -6,6 +6,12 @@ OUTPUT_DIR=""
 # build.json to source chart versions from; override with the WIRE_BUILD=<url>
 # argument or the WIRE_BUILD environment variable
 WIRE_BUILD="${WIRE_BUILD:-https://raw.githubusercontent.com/wireapp/wire-builds/refs/heads/2026-q4-from-rm/build.json}"
+# base build.json for charts missing in WIRE_BUILD (e.g. the 2026-q4-from-rm
+# build.json only lists Wire charts, not cert-manager, databases-ephemeral,
+# postgresql, ...). WIRE_BUILD wins for charts listed in both. Override with
+# the WIRE_BUILD_BASE=<url> argument or environment variable; set it to an
+# empty string to use WIRE_BUILD only.
+WIRE_BUILD_BASE="${WIRE_BUILD_BASE-https://raw.githubusercontent.com/wireapp/wire-builds/refs/heads/pinned-offline-5.34.0/build.json}"
 # Default exclude lists
 HELM_CHART_EXCLUDE_LIST="inbucket,wire-server-enterprise,demo-smtp"
 
@@ -22,6 +28,9 @@ do
     WIRE_BUILD=*)
       WIRE_BUILD="${arg#*=}"
       ;;
+    WIRE_BUILD_BASE=*)
+      WIRE_BUILD_BASE="${arg#*=}"
+      ;;
     *)
       echo "Unknown argument: $arg" >&2
       exit 1
@@ -31,7 +40,7 @@ done
 
 # Check if OUTPUT_DIR is set
 if [[ -z "$OUTPUT_DIR" ]]; then
-  echo "usage: $0 OUTPUT_DIR=\"output-dir\" [HELM_CHART_EXCLUDE_LIST=\"chart1,chart2,...\"] [WIRE_BUILD=\"build.json-url\"]" >&2
+  echo "usage: $0 OUTPUT_DIR=\"output-dir\" [HELM_CHART_EXCLUDE_LIST=\"chart1,chart2,...\"] [WIRE_BUILD=\"build.json-url\"] [WIRE_BUILD_BASE=\"build.json-url\"]" >&2
   exit 1
 fi
 
@@ -43,7 +52,21 @@ echo "Excluding following charts from the release: $HELM_CHART_EXCLUDE_LIST"
 wire_build_chart_release () {
 
   wire_build="$1"
-  curl "$wire_build" -o "${OUTPUT_DIR}/build.json"
+  wire_build_base="$2"
+  curl -fsSL "$wire_build" -o "${OUTPUT_DIR}/build.json"
+  if [[ -n "$wire_build_base" ]]; then
+    curl -fsSL "$wire_build_base" -o "${OUTPUT_DIR}/build-base.json"
+    echo "Charts taken from base build.json ${wire_build_base}:" >&2
+    jq -r --slurpfile top "${OUTPUT_DIR}/build.json" \
+      '.helmCharts | to_entries[] | select($top[0].helmCharts[.key] == null) | "  \(.key) \(.value.version)"' \
+      "${OUTPUT_DIR}/build-base.json" >&2
+    # merged build.json: base charts, overridden by the charts of WIRE_BUILD
+    jq --slurpfile top "${OUTPUT_DIR}/build.json" \
+      '.helmCharts += $top[0].helmCharts | .version = $top[0].version' \
+      "${OUTPUT_DIR}/build-base.json" > "${OUTPUT_DIR}/build-merged.json"
+    mv "${OUTPUT_DIR}/build-merged.json" "${OUTPUT_DIR}/build.json"
+    rm "${OUTPUT_DIR}/build-base.json"
+  fi
   jq -r --argjson HELM_CHART_EXCLUDE_LIST "$HELM_CHART_EXCLUDE_LIST" '
   .helmCharts
   | with_entries(select(.key as $k | $HELM_CHART_EXCLUDE_LIST | index($k) | not))
@@ -133,4 +156,4 @@ pull_charts() {
 
 }
 
-wire_build_chart_release "$WIRE_BUILD" | pull_charts
+wire_build_chart_release "$WIRE_BUILD" "$WIRE_BUILD_BASE" | pull_charts
