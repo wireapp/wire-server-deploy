@@ -1,0 +1,1 @@
+Added: ZAUTH_IMAGE override for the zauth container in offline bundles, and a pin of zauth 5.39.0 to 5.39.0-20261123171538.gadfac4f because quay.io/wire/zauth:5.39.0 was never pushed (same build as the other 5.39.0 images)
