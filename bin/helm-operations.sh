@@ -199,7 +199,14 @@ deploy_charts() {
       secrets_file=""
     fi
 
-    helm_command="helm upgrade --install --wait --timeout=15m0s $chart $chart_dir"
+    wait_flag="--wait"
+    if [[ "$chart" == "nginx-ingress-services" ]]; then
+      # helm 4's default --wait also waits for Certificate/ClusterIssuer readiness,
+      # which never happens when the ACME server is unreachable (offline setups).
+      # legacy = helm 3 behaviour: only wait for core workload resources.
+      wait_flag="--wait=legacy"
+    fi
+    helm_command="helm upgrade --install $wait_flag --timeout=15m0s $chart $chart_dir"
 
     if [[ -n "$values_file" ]]; then
       helm_command+=" --values $values_file"
