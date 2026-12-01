@@ -1,1 +1,1 @@
-Fixed: `bin/helm-operations.sh` installs `nginx-ingress-services` with `--wait=legacy`, since helm 4 otherwise waits for cert-manager Certificates that cannot be issued offline
+Fixed: `bin/helm-operations.sh` installs `nginx-ingress-services` and `sftd` with `--wait=legacy`, since helm 4 otherwise waits for cert-manager Certificates that cannot be issued offline
