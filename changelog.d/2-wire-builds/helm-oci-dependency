@@ -1,1 +1,1 @@
-Changed: Updated nix pkgs for OCI helm charts
+Changed: the deployment container now ships helm 4 (was helm 3), from the nix packages update for OCI helm charts. `helm ... --wait` now also waits for custom resources such as cert-manager Certificates; in offline setups where Let's Encrypt is unreachable, use `--wait=legacy` for charts that create Certificates (nginx-ingress-services, sftd)
