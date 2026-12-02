@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2190
 set -euo pipefail
 
 OUTPUT_DIR=""
+# build.json to source chart versions from; override with the WIRE_BUILD=<url>
+# argument or the WIRE_BUILD environment variable
+WIRE_BUILD="${WIRE_BUILD:-https://raw.githubusercontent.com/wireapp/wire-builds/refs/heads/2026-q4-from-rm/build.json}"
+# base build.json for charts missing in WIRE_BUILD (e.g. the 2026-q4-from-rm
+# build.json only lists Wire charts, not cert-manager, databases-ephemeral,
+# postgresql, ...). WIRE_BUILD wins for charts listed in both. Override with
+# the WIRE_BUILD_BASE=<url> argument or environment variable; set it to an
+# empty string to use WIRE_BUILD only.
+WIRE_BUILD_BASE="${WIRE_BUILD_BASE-https://raw.githubusercontent.com/wireapp/wire-builds/refs/heads/pinned-offline-5.34.0/build.json}"
 # Default exclude lists
 HELM_CHART_EXCLUDE_LIST="inbucket,wire-server-enterprise,demo-smtp"
 
@@ -15,6 +25,12 @@ do
     HELM_CHART_EXCLUDE_LIST=*)
       HELM_CHART_EXCLUDE_LIST="${arg#*=}"
       ;;
+    WIRE_BUILD=*)
+      WIRE_BUILD="${arg#*=}"
+      ;;
+    WIRE_BUILD_BASE=*)
+      WIRE_BUILD_BASE="${arg#*=}"
+      ;;
     *)
       echo "Unknown argument: $arg" >&2
       exit 1
@@ -24,7 +40,7 @@ done
 
 # Check if OUTPUT_DIR is set
 if [[ -z "$OUTPUT_DIR" ]]; then
-  echo "usage: $0 OUTPUT_DIR=\"output-dir\" [HELM_CHART_EXCLUDE_LIST=\"chart1,chart2,...\"]" >&2
+  echo "usage: $0 OUTPUT_DIR=\"output-dir\" [HELM_CHART_EXCLUDE_LIST=\"chart1,chart2,...\"] [WIRE_BUILD=\"build.json-url\"] [WIRE_BUILD_BASE=\"build.json-url\"]" >&2
   exit 1
 fi
 
@@ -36,7 +52,21 @@ echo "Excluding following charts from the release: $HELM_CHART_EXCLUDE_LIST"
 wire_build_chart_release () {
 
   wire_build="$1"
-  curl "$wire_build" -o "${OUTPUT_DIR}/build.json"
+  wire_build_base="$2"
+  curl -fsSL "$wire_build" -o "${OUTPUT_DIR}/build.json"
+  if [[ -n "$wire_build_base" ]]; then
+    curl -fsSL "$wire_build_base" -o "${OUTPUT_DIR}/build-base.json"
+    echo "Charts taken from base build.json ${wire_build_base}:" >&2
+    jq -r --slurpfile top "${OUTPUT_DIR}/build.json" \
+      '.helmCharts | to_entries[] | select($top[0].helmCharts[.key] == null) | "  \(.key) \(.value.version)"' \
+      "${OUTPUT_DIR}/build-base.json" >&2
+    # merged build.json: base charts, overridden by the charts of WIRE_BUILD
+    jq --slurpfile top "${OUTPUT_DIR}/build.json" \
+      '.helmCharts += $top[0].helmCharts | .version = $top[0].version' \
+      "${OUTPUT_DIR}/build-base.json" > "${OUTPUT_DIR}/build-merged.json"
+    mv "${OUTPUT_DIR}/build-merged.json" "${OUTPUT_DIR}/build.json"
+    rm "${OUTPUT_DIR}/build-base.json"
+  fi
   jq -r --argjson HELM_CHART_EXCLUDE_LIST "$HELM_CHART_EXCLUDE_LIST" '
   .helmCharts
   | with_entries(select(.key as $k | $HELM_CHART_EXCLUDE_LIST | index($k) | not))
@@ -46,9 +76,27 @@ wire_build_chart_release () {
   ' "${OUTPUT_DIR}/build.json"
 }
 
+# Log in to an OCI registry once, if credentials are available
+# (OCI_REGISTRY_USERNAME / OCI_REGISTRY_PASSWORD). Public charts are pulled
+# anonymously when no credentials are set.
+declare -A registry_logged_in
+oci_registry_login() {
+  local registry="$1"
+  if [[ -n "${registry_logged_in[$registry]}" || -z "${OCI_REGISTRY_USERNAME:-}" ]]; then
+    return 0
+  fi
+  echo "Logging in to OCI registry $registry as $OCI_REGISTRY_USERNAME"
+  helm registry login "$registry" --username "$OCI_REGISTRY_USERNAME" --password-stdin <<< "${OCI_REGISTRY_PASSWORD:?OCI_REGISTRY_PASSWORD must be set}"
+  registry_logged_in[$registry]=1
+}
+
 # pull_charts() accepts charts in format
 # <chart-name> <repo-url> <chart-version>
-# on stdin
+# on stdin.
+# For OCI charts, <repo-url> is the full chart reference
+# (e.g. oci://quay.io/wire/charts/dev/wire-server), whose last path segment
+# may differ from <chart-name> (e.g. webapp -> wire-webapp).
+# Every chart is extracted to ${OUTPUT_DIR}/charts/<chart-name>.
 pull_charts() {
   echo "Pulling charts into ${OUTPUT_DIR}/charts ..."
   mkdir -p "${OUTPUT_DIR}"/charts
@@ -70,20 +118,42 @@ pull_charts() {
     repo=${parts[1]}
     version=${parts[2]}
 
-    # we add and update the repo only the first time we see it to speed up the process
-    repo_short_name=${repos[$repo]}
-    if [ "$repo_short_name" == "" ]; then
-      n=${#repos[@]}
-      repo_short_name="repo_$((n+1))"
-      repos[$repo]=$repo_short_name
-      helm repo add "$repo_short_name" "$repo"
-      helm repo update "$repo_short_name"
+    if [[ "$repo" == oci://* ]]; then
+      # OCI charts are pulled directly by reference, no helm repo add needed
+      registry=${repo#oci://}
+      oci_registry_login "${registry%%/*}"
+      chart_ref="$repo"
+    else
+      # For traditional repos, add and update only on first encounter
+      repo_short_name=${repos[$repo]}
+      if [ "$repo_short_name" == "" ]; then
+        n=${#repos[@]}
+        repo_short_name="repo_$((n+1))"
+        repos[$repo]=$repo_short_name
+        helm repo add "$repo_short_name" "$repo"
+        helm repo update "$repo_short_name"
+      fi
+      chart_ref="$repo_short_name/$name"
     fi
-    (cd "${OUTPUT_DIR}"/charts; helm pull --version "$version" --untar "$repo_short_name/$name")
+
+    # untar into a scratch dir, then move to charts/<name> so the layout does
+    # not depend on the chart's own name
+    untar_dir=$(mktemp -d)
+    helm pull --version "$version" --untar --untardir "$untar_dir" "$chart_ref"
+    # helm also creates an empty dir named after the OCI reference when it
+    # differs from the chart name (wire-webapp vs webapp): take the dir that
+    # holds Chart.yaml
+    chart_yaml=("$untar_dir"/*/Chart.yaml)
+    if [[ ${#chart_yaml[@]} -ne 1 || ! -f "${chart_yaml[0]}" ]]; then
+      echo "Expected exactly one chart in $untar_dir for $chart_ref, found: ${chart_yaml[*]}" >&2
+      exit 1
+    fi
+    rm -rf "${OUTPUT_DIR:?}/charts/${name}"
+    mv "$(dirname "${chart_yaml[0]}")" "${OUTPUT_DIR}/charts/${name}"
+    rm -rf "$untar_dir"
   done
   echo "Pulling charts done."
 
 }
 
-wire_build="https://raw.githubusercontent.com/wireapp/wire-builds/refs/heads/pinned-offline-5.34.0/build.json"
-wire_build_chart_release "$wire_build" | pull_charts
+wire_build_chart_release "$WIRE_BUILD" "$WIRE_BUILD_BASE" | pull_charts

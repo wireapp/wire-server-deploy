@@ -1,0 +1,1 @@
+Changed: ingress-nginx-controller values use the patched Chainguard-fork controller image (quay.io/wire/ingress-nginx-chainguard/controller v1.15.16), certgen v1.6.9 and annotations-risk-level Critical, as needed by the OCI ingress-nginx-controller chart 6.1.0 (see CO-79)
