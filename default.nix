@@ -81,6 +81,8 @@ rec {
       oras
       # Hetzner Cloud CLI, for debugging the offline CD environment (offline/cd.sh)
       hcloud
+      # parallel gzip for the multi-GB offline assets.tgz
+      pigz
 
       niv
       nix-prefetch-docker
