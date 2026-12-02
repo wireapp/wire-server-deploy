@@ -16,6 +16,9 @@
 #
 # Push to master/develop: Always builds all profiles regardless of labels
 #
+# 'labeled' events only trigger builds when the added label starts with 'build-',
+# so adding unrelated labels (e.g. 'DO NOT MERGE') does not restart the whole matrix.
+#
 on:
   push:
     branches: ["**"]
@@ -34,10 +37,13 @@ jobs:
   build-default:
     name: Build default profile
     if: |
+      (github.event.action != 'labeled' || startsWith(github.event.label.name, 'build-')) && (
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       contains(github.event.pull_request.labels.*.name, 'build-all') ||
       contains(github.event.pull_request.labels.*.name, 'build-default') ||
       contains(github.event.pull_request.labels.*.name, 'build-wiab-staging')
+      )
+    timeout-minutes: 60
     runs-on:
       group: wire-server-deploy
     outputs:
@@ -79,9 +85,12 @@ jobs:
     name: Verify default profile
     needs: build-default
     if: |
+      (github.event.action != 'labeled' || startsWith(github.event.label.name, 'build-')) && (
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       contains(github.event.pull_request.labels.*.name, 'build-all') ||
       contains(github.event.pull_request.labels.*.name, 'build-default')
+      )
+    timeout-minutes: 180
     runs-on:
       group: wire-server-deploy
     steps:
@@ -121,9 +130,12 @@ jobs:
     name: Verify wiab staging profile
     needs: build-default
     if: |
+      (github.event.action != 'labeled' || startsWith(github.event.label.name, 'build-')) && (
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       contains(github.event.pull_request.labels.*.name, 'build-all') ||
       contains(github.event.pull_request.labels.*.name, 'build-wiab-staging')
+      )
+    timeout-minutes: 180
     runs-on:
       group: wire-server-deploy
     steps:
@@ -162,6 +174,7 @@ jobs:
   build-container:
     name: Build container
     needs: build-default
+    timeout-minutes: 30
     runs-on:
       group: wire-server-deploy
     steps:
@@ -187,9 +200,12 @@ jobs:
   build-dev:
     name: Build dev profile
     if: |
+      (github.event.action != 'labeled' || startsWith(github.event.label.name, 'build-')) && (
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       contains(github.event.pull_request.labels.*.name, 'build-all') ||
       contains(github.event.pull_request.labels.*.name, 'build-dev')
+      )
+    timeout-minutes: 180
     runs-on:
       group: wire-server-deploy
     steps:
@@ -250,9 +266,12 @@ jobs:
   build-min:
     name: Build min profile
     if: |
+      (github.event.action != 'labeled' || startsWith(github.event.label.name, 'build-')) && (
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       contains(github.event.pull_request.labels.*.name, 'build-all') ||
       contains(github.event.pull_request.labels.*.name, 'build-min')
+      )
+    timeout-minutes: 45
     runs-on:
       group: wire-server-deploy
     steps:
