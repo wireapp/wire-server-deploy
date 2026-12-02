@@ -1,10 +1,12 @@
 # WPB-30288 — Support independently versioned charts in wire-server-deploy
 
-## Objective
+## Summary
 
-Make `/home/stefan/repos/wire-server-deploy` deploy and package Helm charts after they move from `wireapp/wire-server` to `wireapp/helm-charts`. The migrated charts will have independent release versions. A build may, for example, deploy `wire-server` at `5.39.0` and `reaper` at `6.0.0`. Preserve the exact version and source specified for each chart by the selected Wire Builds manifest.
+We are moving 16 Helm charts out of `wire-server` so they can be released independently from `helm-charts`. A deployment can then use Wire Server `5.39.0` and Reaper `6.0.0` in the same build. The two PRs add the charts to their new home and remove the old copies. [Chart migration PR (helm-charts #110)](https://github.com/wireapp/helm-charts/pull/110) · [Chart removal PR (wire-server #5764)](https://github.com/wireapp/wire-server/pull/5764)
 
-The audit found no deployment code in this repository that derives the version of any migrating chart from the Wire Server chart version. The work is to support the repository URLs in the manifests, carry forward the charts that installers require, and address online procedures that resolve their own versions.
+The offline builder already reads each chart’s version from Wire Builds’ `build.json`. The main problem is that it assumes charts come from a traditional Helm repository, while newer builds can point directly to charts in Quay. Some installers also still need the old `fake-aws` and `rabbitmq` packages.
+
+Update `wire-server-deploy` so it can fetch each chart from the location listed in `build.json` at the version listed there. Before switching builds, check that each offline bundle still contains the packages its installer needs. The online scripts that currently choose their own versions are a follow-up.
 
 ## Scope and starting point
 
