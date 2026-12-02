@@ -114,8 +114,10 @@ for item in "${ITEMS_TO_ARCHIVE[@]}"; do
   check_item_exists "$item"
 done
 
-# Create the tar archive with relative paths
-tar czf "$OUTPUT_TAR" "${ITEMS_TO_ARCHIVE[@]}"
+# Create the tar archive with relative paths.
+# Use pigz (parallel gzip, same .tgz format) when available: single-threaded
+# gzip of the ~10GB archive took ~16min in CI.
+tar --use-compress-program="$(command -v pigz || echo gzip)" -cf "$OUTPUT_TAR" "${ITEMS_TO_ARCHIVE[@]}"
 
 # Dumping details of versions for the build and packed
 echo "Dump of versions/helm_image_tree.json"
