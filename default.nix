@@ -78,6 +78,8 @@ rec {
       gnused
       curl
       gawk
+      # parallel gzip for the multi-GB offline assets.tgz
+      pigz
 
       niv
       nix-prefetch-docker
