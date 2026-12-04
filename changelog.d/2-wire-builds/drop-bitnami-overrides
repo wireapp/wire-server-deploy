@@ -1,0 +1,1 @@
+Changed: removed the remaining bitnamilegacy image overrides from the postgresql demo values (unused volumePermissions os-shell) and restund prod values (kubectl); the chart defaults apply
