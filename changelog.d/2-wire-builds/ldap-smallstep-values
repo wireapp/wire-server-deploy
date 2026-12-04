@@ -1,0 +1,1 @@
+Fixed: values for ldap-scim-bridge 6.0.0 and smallstep-accomp 6.0.19 (Q4) template again, so their images are bundled: renamed values/ldap-scim-bridge/values-prod.example.yaml to prod-values.example.yaml (plus demo-values.example.yaml) and set the smallstep-accomp ingress hostname example

@@ -1,6 +1,4 @@
-image:
-  registry: docker.io
-  # Override kubectl image to use available version in bitnamilegacy
-  # Using the last available version in 1.32.x series
-  repository: bitnamilegacy/kubectl
-  tag: 1.32.4
+# reaper >= 5.39 runs a POSIX sh script (set -o pipefail) and defaults to
+# docker.io/alpine/kubectl, whose busybox ash supports it. Do not override the
+# image with bitnamilegacy/kubectl: its /bin/sh (dash) rejects pipefail.
+{}
