@@ -5,13 +5,14 @@ set -euo pipefail
 OUTPUT_DIR=""
 # build.json to source chart versions from; override with the WIRE_BUILD=<url>
 # argument or the WIRE_BUILD environment variable
-WIRE_BUILD="${WIRE_BUILD:-https://raw.githubusercontent.com/wireapp/wire-builds/refs/heads/2026-q4-from-rm/build.json}"
+WIRE_BUILD="${WIRE_BUILD:-https://raw.githubusercontent.com/wireapp/wire-builds/11d3b560e20bb1b10b3d69aaf57d215961ee1987/build.json}"
 # base build.json for charts missing in WIRE_BUILD (e.g. the 2026-q4-from-rm
 # build.json only lists Wire charts, not cert-manager, databases-ephemeral,
 # postgresql, ...). WIRE_BUILD wins for charts listed in both. Override with
 # the WIRE_BUILD_BASE=<url> argument or environment variable; set it to an
 # empty string to use WIRE_BUILD only.
-WIRE_BUILD_BASE="${WIRE_BUILD_BASE-https://raw.githubusercontent.com/wireapp/wire-builds/refs/heads/pinned-offline-5.34.0/build.json}"
+# The 2026-Q2 hotfix build.json (11d3b560) lists all charts, so no base by default.
+WIRE_BUILD_BASE="${WIRE_BUILD_BASE-}"
 # Default exclude lists
 HELM_CHART_EXCLUDE_LIST="inbucket,wire-server-enterprise,demo-smtp"
 

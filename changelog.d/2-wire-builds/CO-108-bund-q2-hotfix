@@ -1,0 +1,2 @@
+Changed: build the 2026-Q2 hotfix bundle for Bund from wire-builds 11d3b560 (as in WPB-30327), without a base build.json, since that build.json already lists all charts (CO-108)
+Changed: enable `tags.mlsstats` in `values/wire-server/prod-values.example.yaml` again, so the Bund bundle ships the mlsstats image as before (WPB-26513) (CO-108)
