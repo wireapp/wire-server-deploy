@@ -54,7 +54,9 @@ wiab:
     # list of all the basic required charts
     # charts like cert-manager and nginx-ingress-services are managed based on tag cert_manager
     charts_to_deploy:
-      - fake-aws
+      - fake-aws-s3
+      - fake-aws-sqs
+      - fake-aws-sns
       - smtp
       - rabbitmq
       - databases-ephemeral

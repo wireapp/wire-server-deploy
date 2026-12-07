@@ -78,7 +78,7 @@ process_values() {
 
   ENV=$1
   TYPE=$2
-  charts=(fake-aws smtp rabbitmq databases-ephemeral reaper wire-server webapp account-pages team-settings ingress-nginx-controller)
+  charts=(smtp rabbitmq databases-ephemeral reaper wire-server webapp account-pages team-settings ingress-nginx-controller)
 
   if [[ "$DEPLOY_CERT_MANAGER" == "TRUE" ]]; then
     charts+=(nginx-ingress-services cert-manager)
@@ -254,6 +254,16 @@ deploy_calling_services() {
   kubectl get pods --sort-by=.metadata.creationTimestamp
 }
 
+# The fake-aws umbrella chart was replaced by separate fake-aws-sqs/-sns releases
+# (wireapp/wire-server#5764). Those create the same resources, so an existing
+# umbrella release has to go first; the mocks keep no state worth migrating.
+remove_fake_aws_umbrella() {
+  if helm status fake-aws >/dev/null 2>&1; then
+    echo "Uninstalling the old fake-aws umbrella release (replaced by fake-aws-sqs and fake-aws-sns)"
+    helm uninstall fake-aws --wait
+  fi
+}
+
 main() {
 
 # initialize calling-service specific values only when enabled
@@ -270,8 +280,10 @@ sync_pg_secrets
 # configure chart specific variables for each chart in values.yaml file
 configure_values
 
+remove_fake_aws_umbrella
+
 # deploying with external datastores, useful for prod setup
-deploy_charts cassandra-external elasticsearch-external minio-external postgresql-external fake-aws smtp rabbitmq-external databases-ephemeral reaper wire-server webapp account-pages team-settings ingress-nginx-controller
+deploy_charts cassandra-external elasticsearch-external minio-external postgresql-external fake-aws-sqs fake-aws-sns smtp rabbitmq-external databases-ephemeral reaper wire-server webapp account-pages team-settings ingress-nginx-controller
 
 # deploying cert-manager only when the env var DEPLOY_CERT_MANAGER is set to TRUE 
 if [[ "$DEPLOY_CERT_MANAGER" == "TRUE" ]]; then 
