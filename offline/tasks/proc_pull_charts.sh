@@ -11,7 +11,10 @@ WIRE_BUILD="${WIRE_BUILD:-https://raw.githubusercontent.com/wireapp/wire-builds/
 # postgresql, ...). WIRE_BUILD wins for charts listed in both. Override with
 # the WIRE_BUILD_BASE=<url> argument or environment variable; set it to an
 # empty string to use WIRE_BUILD only.
-WIRE_BUILD_BASE="${WIRE_BUILD_BASE-https://raw.githubusercontent.com/wireapp/wire-builds/refs/heads/pinned-offline-5.34.0/build.json}"
+# Default: wire-builds main at "Bump account-pages to 2.11.4" (2026-12-01):
+# wire-server 5.39.0, before the 6.0.0 chart bumps on main. Closest main commit to
+# the 2026-q4-from-rm build.json (16 of its 20 chart versions match).
+WIRE_BUILD_BASE="${WIRE_BUILD_BASE-https://raw.githubusercontent.com/wireapp/wire-builds/890977f3b3e39c3f9a8419e128753337243bfb22/build.json}"
 # Default exclude lists
 HELM_CHART_EXCLUDE_LIST="inbucket,wire-server-enterprise,demo-smtp"
 
