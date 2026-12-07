@@ -1,0 +1,1 @@
+Changed: the default offline bundle no longer includes the deprecated `calling-test` chart (as the min and demo bundles already do); its 5.39.0 release references the non-existent image `quay.io/wire/avs-nwtesttool:5.39.0`
