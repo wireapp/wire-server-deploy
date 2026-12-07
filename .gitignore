@@ -35,3 +35,4 @@ kubeconfig.new
 .vscode/*
 
 .terraform.lock.hcl
+offline/memory-stats/

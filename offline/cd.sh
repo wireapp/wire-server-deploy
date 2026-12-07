@@ -24,7 +24,16 @@ APPLY_TIMEOUT_SECONDS=300
 echo "Wire Offline Deployment with Retry Logic"
 echo "========================================"
 
+# Set MEMORY_STATS=0 to skip sampling node memory during the deployment.
+MEMORY_STATS="${MEMORY_STATS:-1}"
+MEMORY_STATS_DIR="${MEMORY_STATS_DIR:-${CD_DIR}/memory-stats}"
+memory_stats_started=false
+
 function cleanup {
+  if [[ "$memory_stats_started" == true ]]; then
+    (cd "$TF_DIR" && "${CD_DIR}/memory-stats.sh" collect inventory.json "$adminhost" "$MEMORY_STATS_DIR") \
+      || echo "WARNING: collecting memory stats failed"
+  fi
   (cd "$TF_DIR" && terraform destroy -auto-approve)
   echo "Cleanup completed"
 }
@@ -157,6 +166,12 @@ ssh $SSH_OPTS "root@$adminhost" cat ./ansible/inventory/offline/inventory.yml ||
 
 echo "Running ansible playbook setup_nodes.yml via adminhost ($adminhost)..."
 ansible-playbook -i inventory.yml setup_nodes.yml --private-key "ssh_private_key"
+
+if [[ "$MEMORY_STATS" == 1 ]]; then
+    export SSH_OPTS
+    "${CD_DIR}/memory-stats.sh" start inventory.json "$adminhost" && memory_stats_started=true \
+        || echo "WARNING: could not start memory sampling"
+fi
 
 # NOTE: Agent is forwarded; so that the adminhost can provision the other boxes
 ssh $SSH_OPTS -A "root@$adminhost" ./bin/offline-deploy.sh

@@ -1,0 +1,1 @@
+Sample per-node memory usage during the offline CI deployment (`offline/memory-stats.sh`) and upload it as a workflow artifact, to size a self-hosted CI host.

@@ -109,6 +109,14 @@ jobs:
         env:
           HCLOUD_TOKEN: '${{ secrets.HCLOUD_TOKEN }}'
 
+      - name: Upload node memory stats
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-stats-default
+          path: offline/memory-stats/
+          if-no-files-found: ignore
+
       - name: Clean up hetzner environment; just in case
         # Skip when terraform was never installed (earlier step failed): nothing was deployed.
         if: always() && steps.install-terraform.outcome == 'success'
