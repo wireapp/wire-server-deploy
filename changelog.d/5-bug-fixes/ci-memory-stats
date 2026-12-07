@@ -1,1 +1,1 @@
-Sample per-node memory usage during the offline CI deployment (`offline/memory-stats.sh`) and upload it as a workflow artifact, to size a self-hosted CI host.
+Added: offline CI samples per-node and per-service memory usage during the deployment (`offline/memory-stats.sh`) and uploads it as the `memory-stats-default` artifact, to size a self-hosted CI host.
