@@ -8,12 +8,68 @@
         timeout: 300
         delay: 5
 
+    # Flaky on Hetzner: in some runs adminhost's private interface never gets its
+    # IP. On timeout, log diagnostics, re-trigger DHCP on the private NIC and
+    # wait once more instead of failing the whole run.
     - name: Wait until adminhost private IP is reachable from public adminhost
-      wait_for:
-        host: "{{ hostvars['adminhost_local'].ansible_host }}"
-        port: 22
-        timeout: 300
-        delay: 5
+      block:
+        - name: Wait for adminhost private IP
+          wait_for:
+            host: "{{ hostvars['adminhost_local'].ansible_host }}"
+            port: 22
+            timeout: 120
+            delay: 5
+      rescue:
+        - name: Diagnose private network
+          shell: |
+            echo "## ip addr"; ip -br addr
+            echo "## ip route"; ip route
+            echo "## networkctl"; networkctl list --no-pager
+            echo "## netplan"; ls -l /etc/netplan; cat /etc/netplan/*.yaml
+            echo "## networkd"; journalctl -b --no-pager -u systemd-networkd | tail -n 40
+            echo "## nic/dhcp/hc-utils"; journalctl -b --no-pager | grep -iE 'dhclient|dhcp|hc-|enp7s0|ens10|udev.*net' | grep -vE 'ansible|journalctl' | tail -n 40
+            echo "## cloud-init"; cloud-init status --long
+          register: private_net_diag
+          changed_when: false
+          failed_when: false
+
+        - name: Show private network diagnostics
+          debug:
+            var: private_net_diag.stdout_lines
+
+        - name: Re-trigger DHCP on private interfaces without an IPv4 address
+          shell: |
+            pub=$(ip -o route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p')
+            for path in /sys/class/net/*; do
+              ifc=$(basename "$path")
+              [ "$ifc" = "$pub" ] && continue
+              [ -e "$path/device" ] || continue                 # physical NICs only
+              ip -4 -o addr show dev "$ifc" | grep -q inet && continue
+              echo "repairing $ifc"
+              ip link set "$ifc" up
+              if networkctl status "$ifc" --no-pager 2>/dev/null | grep -qi 'unmanaged'; then
+                # Not in netplan at all (e.g. NIC attached after cloud-init ran): let networkd DHCP it.
+                printf 'network:\n  version: 2\n  ethernets:\n    private-%s:\n      match:\n        macaddress: "%s"\n      dhcp4: true\n' \
+                  "$ifc" "$(cat "$path/address")" > "/etc/netplan/60-private-$ifc.yaml"
+                chmod 600 "/etc/netplan/60-private-$ifc.yaml"
+                netplan generate
+                networkctl reload
+              fi
+              networkctl reconfigure "$ifc"
+            done
+          register: private_net_repair
+          failed_when: false
+
+        - name: Show private network repair output
+          debug:
+            var: private_net_repair.stdout_lines
+
+        - name: Wait for adminhost private IP after repair
+          wait_for:
+            host: "{{ hostvars['adminhost_local'].ansible_host }}"
+            port: 22
+            timeout: 180
+            delay: 5
 
 - name: Setup adminhost with dnsmasq and Docker
   hosts: adminhost_local

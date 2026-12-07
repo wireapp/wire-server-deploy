@@ -1,0 +1,1 @@
+Fixed: setup_nodes.yml no longer fails the CI deploy when the adminhost private IP does not come up: it logs network diagnostics, re-triggers DHCP on the private interface and waits again.
