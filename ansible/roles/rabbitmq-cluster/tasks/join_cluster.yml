@@ -1,18 +1,9 @@
 ---
-# Join one node at a time: parallel joins can abort the schema copy on the master
-# ({aborted, ... sync_dump_log, schema_prepare ...}).
-- name: join the cluster, one node at a time
-  throttle: 1
-  block:
-    - name: stop rabbitmq app
-      command: rabbitmqctl stop_app
+- name: stop rabbitmq app
+  command: rabbitmqctl stop_app
 
-    - name: add this node to cluster
-      command: rabbitmqctl join_cluster rabbit@{{ rabbitmq_cluster_master }}
-      register: rabbitmq_join
-      retries: 3
-      delay: 10
-      until: rabbitmq_join.rc == 0
-  always:
-    - name: start rabbitmq app
-      command: rabbitmqctl start_app
+- name: add this node to cluster
+  command: rabbitmqctl join_cluster rabbit@{{ rabbitmq_cluster_master }}
+
+- name: start rabbitmq app
+  command: rabbitmqctl start_app
