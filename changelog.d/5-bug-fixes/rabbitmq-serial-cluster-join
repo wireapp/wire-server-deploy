@@ -1,0 +1,1 @@
+Fixed: the rabbitmq-cluster Ansible role joins the nodes one at a time and retries the join; parallel `rabbitmqctl join_cluster` calls could abort with `schema_prepare` and fail the deployment. A failed join no longer leaves the RabbitMQ app stopped.
