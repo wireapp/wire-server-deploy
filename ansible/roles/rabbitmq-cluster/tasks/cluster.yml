@@ -13,4 +13,4 @@
   changed_when: false
 
 - include_tasks: join_cluster.yml
-  when: cluster_status.stdout.find("rabbit@{{ rabbitmq_cluster_master }}") == -1 and (ansible_fqdn != rabbitmq_cluster_master)
+  when: ("rabbit@" ~ rabbitmq_cluster_master) not in cluster_status.stdout and (ansible_fqdn != rabbitmq_cluster_master)
