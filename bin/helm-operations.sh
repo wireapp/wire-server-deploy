@@ -207,6 +207,13 @@ deploy_charts() {
       wait_flag="--wait=legacy"
     fi
     helm_command="helm upgrade --install $wait_flag --timeout=15m0s $chart $chart_dir"
+    if [[ "$chart" == "postgresql-external" ]]; then
+      # The postgres-endpoint-manager cronjob updates the subsets and annotations of the
+      # postgresql-external-rw/-ro Endpoints. helm 4's server-side apply refuses to take
+      # these fields back on upgrade. Take them back: the cronjob corrects them again
+      # within its schedule (default every 2 minutes).
+      helm_command+=" --force-conflicts"
+    fi
 
     if [[ -n "$values_file" ]]; then
       helm_command+=" --values $values_file"
