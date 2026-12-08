@@ -157,8 +157,7 @@ scp $SSH_OPTS inventory.yml "root@$adminhost":./ansible/inventory/offline/invent
 ssh $SSH_OPTS "root@$adminhost" cat ./ansible/inventory/offline/inventory.yml || true
 
 echo "Running ansible playbook setup_nodes.yml via adminhost ($adminhost)..."
-# log is read by the CI workflow to report rescues (offline/report_setup_nodes_rescue.sh)
-ansible-playbook -i inventory.yml setup_nodes.yml --private-key "ssh_private_key" 2>&1 | tee "${TF_DIR}/setup_nodes.log"
+ansible-playbook -i inventory.yml setup_nodes.yml --private-key "ssh_private_key"
 
 # NOTE: Agent is forwarded; so that the adminhost can provision the other boxes
 ssh $SSH_OPTS -A "root@$adminhost" ./bin/offline-deploy.sh

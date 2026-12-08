@@ -129,9 +129,6 @@ jobs:
   verify-default:
     name: Verify default profile
     needs: build-default
-    permissions:
-      contents: read
-      pull-requests: write  # comment on setup_nodes.yml rescues
     if: |
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       (github.event_name == 'workflow_dispatch' && (inputs.profile == 'all' || inputs.profile == 'default')) ||
@@ -164,27 +161,6 @@ jobs:
         env:
           HCLOUD_TOKEN: '${{ secrets.HCLOUD_TOKEN }}'
           COMMIT_HASH: ${{ needs.build-default.outputs.upload_name }}
-
-      # The private-IP wait in setup_nodes.yml self-heals via a rescue block, so the job
-      # stays green. Surface that (with the network diagnostics) to find the root cause.
-      - name: Report setup_nodes.yml rescues
-        if: always()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          report=$(mktemp)
-          if ! ./offline/report_setup_nodes_rescue.sh terraform/examples/wire-server-deploy-offline-hetzner/setup_nodes.log "$RUN_URL" > "$report"; then
-            echo "no rescue in setup_nodes.yml"
-            exit 0
-          fi
-          echo "::warning title=setup_nodes.yml rescue::private-IP self-heal triggered, see job summary"
-          cat "$report" >> "$GITHUB_STEP_SUMMARY"
-          if [[ -n "$PR_NUMBER" ]]; then
-            gh api "repos/${{ github.repository }}/issues/$PR_NUMBER/comments" -F body=@"$report" --jq .html_url
-          fi
 
       - name: Clean up hetzner environment; just in case
         # Skip when terraform was never installed (earlier step failed): nothing was deployed.
