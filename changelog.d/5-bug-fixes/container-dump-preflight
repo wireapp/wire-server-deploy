@@ -1,0 +1,1 @@
+Changed: create-container-dump checks all images exist before downloading and does not retry permanent registry errors (manifest unknown, unauthorized)
