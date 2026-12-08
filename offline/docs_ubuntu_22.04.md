@@ -458,8 +458,17 @@ ufw allow 9092/tcp;
 #rabbitmq
 ufw allow 5671/tcp;
 ufw allow 5672/tcp;
-ufw allow 4369/tcp;
-ufw allow 25672/tcp;
+'
+```
+
+On the RabbitMQ machines, only allow the Erlang distribution ports (epmd 4369, inter-node 25672) from the other RabbitMQ nodes. Anyone who can reach these ports and knows the Erlang cookie can run commands on the node. Replace `<rabbitmq-node-ip>` with the IP of each RabbitMQ node:
+```
+sudo bash -c '
+set -eo pipefail;
+for node in <rabbitmq-node-ip> <rabbitmq-node-ip> <rabbitmq-node-ip>; do
+  ufw allow from "$node" to any port 4369 proto tcp;
+  ufw allow from "$node" to any port 25672 proto tcp;
+done
 '
 ```
 

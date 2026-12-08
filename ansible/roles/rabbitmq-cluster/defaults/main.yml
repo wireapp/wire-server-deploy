@@ -30,7 +30,10 @@ update_hosts: false
 
 # cluster
 rabbitmq_create_cluster: yes
-rabbitmq_erlang_cookie: WKRBTTEQRYPTQOPUKSVF
+# Erlang cookie shared by the cluster nodes. Unset by default: the nodes use the random
+# cookie that Erlang generated on the first start of rabbitmq_cluster_master.
+# Set it only to enforce a specific cookie (e.g. when rotating it).
+# rabbitmq_erlang_cookie:
 # https://www.rabbitmq.com/configure.html#define-environment-variables
 # When set to true this will cause RabbitMQ to use fully qualified names to identify nodes.
 # This may prove useful on EC2.

@@ -1,0 +1,3 @@
+Security: the rabbitmq-cluster Ansible role no longer sets the same static Erlang cookie on every installation; the nodes use the random cookie Erlang generated on rabbitmq_cluster_master (override: rabbitmq_erlang_cookie). Existing clusters keep their current cookie until it is rotated (SEC-743).
+Security: offline/docs_ubuntu_22.04.md only opens the RabbitMQ Erlang distribution ports (4369, 25672) to the other RabbitMQ nodes.
+Fixed: the rabbitmq-cluster role joins the nodes one at a time and retries, parallel `rabbitmqctl join_cluster` calls could abort with `schema_prepare`.
