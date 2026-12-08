@@ -1,23 +1,24 @@
 ---
-# Configure RabbitMQ for cluster
-- name: backup old erlang cookie
-  shell: cp -a /var/lib/rabbitmq/.erlang.cookie /var/lib/rabbitmq/.erlang.cookie.old
-  changed_when: false
+# All cluster nodes need the same Erlang cookie. Use the random cookie that Erlang
+# generated on the first start of rabbitmq_cluster_master (install.yml starts the
+# service), unless rabbitmq_erlang_cookie is set. Re-runs read the same cookie again.
+- name: read the erlang cookie of the cluster master
+  slurp:
+    src: /var/lib/rabbitmq/.erlang.cookie
+  register: rabbitmq_master_cookie
+  delegate_to: "{{ rabbitmq_cluster_master }}"
+  run_once: true
+  when: rabbitmq_erlang_cookie is not defined
 
 - name: updating rabbitmq erlang cookie
-  template:
-    src: erlang.cookie.j2
+  copy:
+    content: "{{ rabbitmq_erlang_cookie if rabbitmq_erlang_cookie is defined else (rabbitmq_master_cookie.content | b64decode) }}"
     dest: /var/lib/rabbitmq/.erlang.cookie
     owner: rabbitmq
     group: rabbitmq
-    mode: 0400
+    mode: "0400"
+  no_log: true
   notify:
     stop rabbitmq-server
 
 - meta: flush_handlers
-
-- name: remove old erlang cookie
-  file:
-    path: /var/lib/rabbitmq/.erlang.cookie.old
-    state: absent
-  changed_when: false
