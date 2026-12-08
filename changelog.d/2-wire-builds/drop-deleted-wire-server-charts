@@ -1,26 +1,4 @@
-Changed: charts deleted from wire-server (wireapp/wire-server#5764) are no longer bundled, and the fake-aws umbrella chart is replaced by its separate SQS/SNS/S3 mock charts. Effect per bundle:
-- default: removed charts aws-ingress, demo-smtp, elasticsearch-curator, kibana and fake-aws; added charts fake-aws-sqs (5.39.0) and fake-aws-sns (6.0.0, oci://quay.io/wire/charts/stable). The images are unchanged (`softwaremill/elasticmq-native:1.6.11`, `localstack/localstack:0.8.7`, `mesosphere/aws-cli:1.14.5`): they were in the bundle before as part of fake-aws. `bin/helm-operations.sh` installs fake-aws-sqs and fake-aws-sns instead of fake-aws, and uninstalls an existing fake-aws release first.
-- demo (wiab-demo): removed chart fake-aws; added fake-aws-sqs and fake-aws-sns (fake-aws-s3 was already bundled). The playbook deploys fake-aws-s3, fake-aws-sqs and fake-aws-sns, uninstalls an existing fake-aws release first, and keeps the minio credentials in `values/fake-aws-s3/secrets.yaml` (no `fake-aws-s3:` nesting).
-- min: unchanged; fake-aws-sns is excluded like fake-aws (the min bundle only ships fake-aws-sqs).
-fake-aws-sns comes from the new `offline/tasks/extra-charts.json` (WIRE_BUILD_EXTRA). rabbitmq, also deleted upstream, stays in the default and demo bundles for now (in-cluster RabbitMQ, offline/rabbitmq_setup.md).
-
-Upgrading an installation that has the fake-aws release (check with `helm status fake-aws`):
-1. Move the values. Each `fake-aws-<name>:` block in `values/fake-aws/values.yaml` and `values/fake-aws/secrets.yaml` becomes the top level of `values/fake-aws-<name>/values.yaml` (or `secrets.yaml`), without the `fake-aws-<name>:` key and without `enabled:`. Example:
-   ```yaml
-   # before: values/fake-aws/values.yaml
-   fake-aws-sqs:
-     queueNames: [...]
-   # after: values/fake-aws-sqs/values.yaml
-   queueNames: [...]
-   ```
-   Only install the charts that were enabled in the umbrella: by default fake-aws-sqs and fake-aws-sns; fake-aws-s3 only where `fake-aws-s3.enabled: true` (demo; prod uses external minio); fake-aws-ses was never enabled. Without overrides no values files are needed (the chart defaults match the old ones). `bin/helm-operations.sh` and the wiab-demo playbook do not migrate customised `values/fake-aws/` files.
-2. Uninstall the umbrella: `helm uninstall fake-aws --wait`. The new charts create resources with the same names (e.g. services `fake-aws-sqs`, `fake-aws-sns`, `fake-aws-s3`), so helm refuses to install them while the fake-aws release owns those resources. The mocks keep no state worth keeping: queues and SNS applications are recreated on install. SQS/SNS (e.g. gundeck push notifications) are unavailable until step 3 is done.
-3. Install the separate charts from the bundle (drop `--values` for files that do not exist):
-   ```sh
-   helm upgrade --install --wait fake-aws-sqs ./charts/fake-aws-sqs --values ./values/fake-aws-sqs/values.yaml
-   helm upgrade --install --wait fake-aws-sns ./charts/fake-aws-sns --values ./values/fake-aws-sns/values.yaml
-   # demo only:
-   helm upgrade --install --wait fake-aws-s3 ./charts/fake-aws-s3 --values ./values/fake-aws-s3/values.yaml --values ./values/fake-aws-s3/secrets.yaml
-   ```
-   `bin/helm-operations.sh` does steps 2 and 3 for sqs and sns.
-4. wire-server values stay the same: service names and ports do not change (`sqsEndpoint: http://fake-aws-sqs:4568`, `snsEndpoint: http://fake-aws-sns:4575`, `s3Endpoint: http://fake-aws-s3:9000`). Afterwards `values/fake-aws/` can be deleted.
+Removed: charts deleted from wire-server (wireapp/wire-server#5764) are no longer bundled: aws-ingress, demo-smtp, elasticsearch-curator, kibana and the fake-aws umbrella chart (default bundle; demo: fake-aws). rabbitmq, also deleted upstream, stays in the default and demo bundles for now (in-cluster RabbitMQ, offline/rabbitmq_setup.md).
+Changed: the fake-aws umbrella chart is replaced by its separate mock charts. default bundle: added fake-aws-sqs (5.39.0) and fake-aws-sns (6.0.0, oci://quay.io/wire/charts/stable, from the new offline/tasks/extra-charts.json / WIRE_BUILD_EXTRA); the images are unchanged (softwaremill/elasticmq-native:1.6.11, localstack/localstack:0.8.7, mesosphere/aws-cli:1.14.5), they were in the bundle before as part of fake-aws. demo bundle: added fake-aws-sqs and fake-aws-sns (fake-aws-s3 was already bundled). min bundle: unchanged, fake-aws-sns is excluded like fake-aws (only fake-aws-sqs is shipped).
+Changed: bin/helm-operations.sh installs fake-aws-sqs and fake-aws-sns instead of fake-aws and uninstalls an existing fake-aws release first; the wiab-demo playbook deploys fake-aws-s3, fake-aws-sqs and fake-aws-sns, uninstalls an existing fake-aws release first and keeps the minio credentials in values/fake-aws-s3/secrets.yaml (without the fake-aws-s3: nesting).
+Changed: upgrading an installation with the fake-aws release (`helm status fake-aws`) needs these steps, see offline/fake-aws-migration.md for details and commands: (1) move each `fake-aws-<name>:` block of values/fake-aws/values.yaml and secrets.yaml to the top level of values/fake-aws-<name>/values.yaml and secrets.yaml, without `enabled:` (helm-operations.sh and the wiab-demo playbook do not migrate customised values); only install what was enabled before: fake-aws-sqs and fake-aws-sns, fake-aws-s3 only in demo, never fake-aws-ses. (2) `helm uninstall fake-aws --wait`, because the new charts create resources with the same names; SQS/SNS (e.g. gundeck push notifications) are unavailable until step 3. (3) `helm upgrade --install` fake-aws-sqs and fake-aws-sns (and fake-aws-s3 in demo) from the bundle; helm-operations.sh does steps 2 and 3. (4) wire-server values stay the same (sqsEndpoint http://fake-aws-sqs:4568, snsEndpoint http://fake-aws-sns:4575, s3Endpoint http://fake-aws-s3:9000); values/fake-aws/ can be deleted afterwards.
