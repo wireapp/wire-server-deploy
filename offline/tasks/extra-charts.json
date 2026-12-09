@@ -1,0 +1,11 @@
+{
+  "helmCharts": {
+    "fake-aws-sns": {
+      "repo": "oci://quay.io/wire/charts/stable/fake-aws-sns",
+      "version": "6.0.0",
+      "meta": {
+        "comment": "Replaces the fake-aws umbrella chart (deleted in wireapp/wire-server#5764); up to wire-server 5.39 the SNS mock was only published inside that umbrella. Moved to wireapp/helm-charts."
+      }
+    }
+  }
+}

@@ -197,7 +197,7 @@ The deployment process follows these steps as defined in the main playbook:
 ### 13. Helm Chart Installation
 
 - Imports [helm_install.yml](../ansible/wiab-demo/helm_install.yml) to deploy Wire components using Helm
-- Deploys core charts: fake-aws, smtp, rabbitmq, databases, postgresql, reaper, wire-server, webapp, and more
+- Deploys core charts: fake-aws-s3, fake-aws-sqs, fake-aws-sns, smtp, rabbitmq, databases, postgresql, reaper, wire-server, webapp, and more
 - Deploys optional charts: cert-manager, wire-utility, kube-prometheus-stack (if configured)
 - Reports deployment status and pod health
 - Can be skipped using `--skip-tags helm_install`

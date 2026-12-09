@@ -160,6 +160,18 @@
       loop: "{{ secrets_file_stat.results }}"
       no_log: true
 
+    # The fake-aws umbrella chart was replaced by separate fake-aws-s3/-sqs/-sns
+    # releases (wireapp/wire-server#5764). Those create the same resources, so
+    # remove an existing umbrella release first (the mocks keep no state).
+    - name: Remove the old fake-aws umbrella release
+      kubernetes.core.helm:
+        name: fake-aws
+        release_namespace: default
+        kubeconfig: "{{ kube_config }}"
+        state: absent
+        wait: yes
+      when: "'fake-aws-sqs' in charts_to_deploy"
+
     - name: Deploy core Wire charts using their available configuration files
       kubernetes.core.helm:
         name: "{{ item }}"
