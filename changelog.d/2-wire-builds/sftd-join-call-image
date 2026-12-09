@@ -1,0 +1,1 @@
+Changed: sftd values no longer override the join-call image; the sftd 5.2.0 chart (Q4) runs docker.io/nginxinc/nginx-unprivileged as UID 101 and the old bitnamilegacy/nginx image cannot write /etc/nginx/conf.d, so join-call never became ready

@@ -1,0 +1,1 @@
+Added: ZAUTH_IMAGE override for the zauth container in offline bundles (default: quay.io/wire/zauth:<wire-server chart version>)

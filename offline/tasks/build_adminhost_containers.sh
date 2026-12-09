@@ -41,7 +41,10 @@ INDEX_FILE="${OUTPUT_DIR}/containers-adminhost/index.txt"
 if [ "$ZAUTH" = true ]; then
   echo "Building zauth container image in ${OUTPUT_DIR} ..."
   wire_version=$(helm show chart "${OUTPUT_DIR}"/charts/wire-server | yq eval '.version' -)
-  echo "quay.io/wire/zauth:$wire_version" | create-container-dump "${OUTPUT_DIR}"/containers-adminhost
+  # ZAUTH_IMAGE overrides the image, e.g. when quay.io/wire/zauth:<version> does not exist
+  zauth_image="${ZAUTH_IMAGE:-quay.io/wire/zauth:$wire_version}"
+  echo "zauth image for wire-server $wire_version: $zauth_image"
+  echo "$zauth_image" | create-container-dump "${OUTPUT_DIR}"/containers-adminhost
   mv "${OUTPUT_DIR}/containers-adminhost/images.json" "${OUTPUT_DIR}"/versions/containers_adminhost_images.json
 fi
 

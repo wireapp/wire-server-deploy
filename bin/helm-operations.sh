@@ -199,7 +199,21 @@ deploy_charts() {
       secrets_file=""
     fi
 
-    helm_command="helm upgrade --install --wait --timeout=15m0s $chart $chart_dir"
+    wait_flag="--wait"
+    if [[ "$chart" == "nginx-ingress-services" ]]; then
+      # helm 4's default --wait also waits for Certificate/ClusterIssuer readiness,
+      # which never happens when the ACME server is unreachable (offline setups).
+      # legacy = helm 3 behaviour: only wait for core workload resources.
+      wait_flag="--wait=legacy"
+    fi
+    helm_command="helm upgrade --install $wait_flag --timeout=15m0s $chart $chart_dir"
+    if [[ "$chart" == "postgresql-external" ]]; then
+      # The postgres-endpoint-manager cronjob updates the subsets and annotations of the
+      # postgresql-external-rw/-ro Endpoints. helm 4's server-side apply refuses to take
+      # these fields back on upgrade. Take them back: the cronjob corrects them again
+      # within its schedule (default every 2 minutes).
+      helm_command+=" --force-conflicts"
+    fi
 
     if [[ -n "$values_file" ]]; then
       helm_command+=" --values $values_file"
@@ -236,7 +250,9 @@ deploy_calling_services() {
   echo "Deploying sftd and coturn"
   # select the node to deploy sftd
   kubectl annotate node "$CALLING_NODE" wire.com/external-ip="$HOST_IP" --overwrite
-  helm upgrade --install --wait --timeout=5m0s sftd "$BASE_DIR/charts/sftd" --set "nodeSelector.kubernetes\\.io/hostname=$CALLING_NODE" --values  "$BASE_DIR/values/sftd/values.yaml"
+  # legacy wait: sftd's Certificate (letsencrypt issuer) cannot become ready offline,
+  # see deploy_charts for nginx-ingress-services
+  helm upgrade --install --wait=legacy --timeout=5m0s sftd "$BASE_DIR/charts/sftd" --set "nodeSelector.kubernetes\\.io/hostname=$CALLING_NODE" --values  "$BASE_DIR/values/sftd/values.yaml"
 
   kubectl annotate node "$CALLING_NODE" wire.com/external-ip="$HOST_IP" --overwrite
   helm upgrade --install --wait --timeout=5m0s coturn "$BASE_DIR/charts/coturn" --set "nodeSelector.kubernetes\\.io/hostname=$CALLING_NODE" --values "$BASE_DIR/values/coturn/values.yaml" --values "$BASE_DIR/values/coturn/secrets.yaml"

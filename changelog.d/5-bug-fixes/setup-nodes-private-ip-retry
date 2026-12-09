@@ -1,0 +1,2 @@
+Fixed: setup_nodes.yml no longer fails the CI deploy when the adminhost private IP does not come up: it logs network diagnostics, re-triggers DHCP on the private interface and waits again.
+Fixed: Hetzner CI servers configure their private network interface via DHCP even when Hetzner attaches it after cloud-init has written the network config (cloud-init `user_data` with a netplan rule for `en*` interfaces).
