@@ -1,1 +1,1 @@
-Fixed: install Terraform 1.17.3 in CI from a checksum recorded before the 2026-12-05 HashiCorp CI compromise instead of hashicorp/setup-terraform, and commit provider lock files for terraform/environment and the Hetzner examples
+Fixed: install Terraform 1.17.3 in CI from a checksum recorded before the 2026-12-05 HashiCorp CI compromise instead of hashicorp/setup-terraform, and commit provider lock files for terraform/environment and the Hetzner examples (CO-117)
