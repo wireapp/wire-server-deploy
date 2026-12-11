@@ -35,3 +35,5 @@ kubeconfig.new
 .vscode/*
 
 .terraform.lock.hcl
+!/terraform/environment/.terraform.lock.hcl
+!/terraform/examples/*/.terraform.lock.hcl
