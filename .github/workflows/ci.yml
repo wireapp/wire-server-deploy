@@ -26,10 +26,12 @@ jobs:
       - name: Install the environment
         run: nix-env -f . -A env -i
       - name: Install terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: "^1.3.7"
-          terraform_wrapper: false
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/terraform.zip" https://releases.hashicorp.com/terraform/1.17.3/terraform_1.17.3_linux_amd64.zip
+          echo "c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510  $RUNNER_TEMP/terraform.zip" | sha256sum -c -
+          unzip -o -d "$RUNNER_TEMP/terraform-bin" "$RUNNER_TEMP/terraform.zip" terraform
+          "$RUNNER_TEMP/terraform-bin/terraform" version
+          echo "$RUNNER_TEMP/terraform-bin" >> "$GITHUB_PATH"
       - name: Check terraform init
         run: |
           cd terraform/environment
