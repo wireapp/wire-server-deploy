@@ -15,8 +15,17 @@ WIRE_BUILD="${WIRE_BUILD:-https://raw.githubusercontent.com/wireapp/wire-builds/
 # wire-server 5.39.0, before the 6.0.0 chart bumps on main. Closest main commit to
 # the 2026-q4-from-rm build.json (16 of its 20 chart versions match).
 WIRE_BUILD_BASE="${WIRE_BUILD_BASE-https://raw.githubusercontent.com/wireapp/wire-builds/890977f3b3e39c3f9a8419e128753337243bfb22/build.json}"
+# extra charts (build.json format) added on top of WIRE_BUILD_BASE, e.g. charts
+# that are only published as part of an umbrella chart there. WIRE_BUILD wins
+# for charts listed in both. Override with the WIRE_BUILD_EXTRA=<file or url>
+# argument or environment variable; set it to an empty string to skip.
+WIRE_BUILD_EXTRA="${WIRE_BUILD_EXTRA-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/extra-charts.json}"
 # Default exclude lists
 HELM_CHART_EXCLUDE_LIST="inbucket,wire-server-enterprise,demo-smtp"
+# Charts deleted from wire-server (wireapp/wire-server#5764), never bundled.
+# rabbitmq is deleted there too, but the demo still deploys it in-cluster, so
+# the builds that do not need it exclude it themselves.
+DELETED_CHARTS="aws-ingress,aws-storage,calling-test,demo-smtp,elasticsearch-curator,fake-aws,fluent-bit,kibana,outlook-addin"
 
 # Parse the arguments
 for arg in "$@"
@@ -34,6 +43,9 @@ do
     WIRE_BUILD_BASE=*)
       WIRE_BUILD_BASE="${arg#*=}"
       ;;
+    WIRE_BUILD_EXTRA=*)
+      WIRE_BUILD_EXTRA="${arg#*=}"
+      ;;
     *)
       echo "Unknown argument: $arg" >&2
       exit 1
@@ -43,13 +55,13 @@ done
 
 # Check if OUTPUT_DIR is set
 if [[ -z "$OUTPUT_DIR" ]]; then
-  echo "usage: $0 OUTPUT_DIR=\"output-dir\" [HELM_CHART_EXCLUDE_LIST=\"chart1,chart2,...\"] [WIRE_BUILD=\"build.json-url\"] [WIRE_BUILD_BASE=\"build.json-url\"]" >&2
+  echo "usage: $0 OUTPUT_DIR=\"output-dir\" [HELM_CHART_EXCLUDE_LIST=\"chart1,chart2,...\"] [WIRE_BUILD=\"build.json-url\"] [WIRE_BUILD_BASE=\"build.json-url\"] [WIRE_BUILD_EXTRA=\"build.json-file-or-url\"]" >&2
   exit 1
 fi
 
 echo "Pulling Helm charts in $OUTPUT_DIR"
 
-HELM_CHART_EXCLUDE_LIST=$(echo "$HELM_CHART_EXCLUDE_LIST" | jq -R 'split(",")')
+HELM_CHART_EXCLUDE_LIST=$(echo "${HELM_CHART_EXCLUDE_LIST},${DELETED_CHARTS}" | jq -R 'split(",") | map(select(. != "")) | unique')
 echo "Excluding following charts from the release: $HELM_CHART_EXCLUDE_LIST"
 
 wire_build_chart_release () {
@@ -57,6 +69,7 @@ wire_build_chart_release () {
   wire_build="$1"
   wire_build_base="$2"
   curl -fsSL "$wire_build" -o "${OUTPUT_DIR}/build.json"
+  cp "${OUTPUT_DIR}/build.json" "${OUTPUT_DIR}/build-top.json"
   if [[ -n "$wire_build_base" ]]; then
     curl -fsSL "$wire_build_base" -o "${OUTPUT_DIR}/build-base.json"
     echo "Charts taken from base build.json ${wire_build_base}:" >&2
@@ -70,6 +83,22 @@ wire_build_chart_release () {
     mv "${OUTPUT_DIR}/build-merged.json" "${OUTPUT_DIR}/build.json"
     rm "${OUTPUT_DIR}/build-base.json"
   fi
+  if [[ -n "$WIRE_BUILD_EXTRA" ]]; then
+    if [[ -f "$WIRE_BUILD_EXTRA" ]]; then
+      cp "$WIRE_BUILD_EXTRA" "${OUTPUT_DIR}/build-extra.json"
+    else
+      curl -fsSL "$WIRE_BUILD_EXTRA" -o "${OUTPUT_DIR}/build-extra.json"
+    fi
+    echo "Charts taken from extra build.json ${WIRE_BUILD_EXTRA}:" >&2
+    jq -r '.helmCharts | to_entries[] | "  \(.key) \(.value.version)"' "${OUTPUT_DIR}/build-extra.json" >&2
+    # extra charts override the base, but not the charts of WIRE_BUILD
+    jq --slurpfile extra "${OUTPUT_DIR}/build-extra.json" --slurpfile top "${OUTPUT_DIR}/build-top.json" \
+      '.helmCharts += $extra[0].helmCharts | .helmCharts += $top[0].helmCharts' \
+      "${OUTPUT_DIR}/build.json" > "${OUTPUT_DIR}/build-merged.json"
+    mv "${OUTPUT_DIR}/build-merged.json" "${OUTPUT_DIR}/build.json"
+    rm "${OUTPUT_DIR}/build-extra.json"
+  fi
+  rm "${OUTPUT_DIR}/build-top.json"
   jq -r --argjson HELM_CHART_EXCLUDE_LIST "$HELM_CHART_EXCLUDE_LIST" '
   .helmCharts
   | with_entries(select(.key as $k | $HELM_CHART_EXCLUDE_LIST | index($k) | not))

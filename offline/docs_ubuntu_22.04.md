@@ -494,12 +494,15 @@ cp values/databases-ephemeral/prod-values.example.yaml values/databases-ephemera
 d helm install databases-ephemeral ./charts/databases-ephemeral/ --values ./values/databases-ephemeral/values.yaml
 ```
 
-Next, two more services will be deployed without additional configuration:
+Next, three more services will be deployed without additional configuration (the SQS and SNS mocks replace the former `fake-aws` chart):
 ```
-d helm install fake-aws ./charts/fake-aws --values ./values/fake-aws/prod-values.example.yaml
+d helm install fake-aws-sqs ./charts/fake-aws-sqs
+d helm install fake-aws-sns ./charts/fake-aws-sns
 
 d helm install reaper ./charts/reaper
 ```
+
+If an older installation has a `fake-aws` release, remove it first, as the new releases create the same resources: `d helm uninstall fake-aws`.
 
 #### SMTP
 
