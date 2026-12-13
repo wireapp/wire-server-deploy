@@ -1,0 +1,1 @@
+Changed: reaper values no longer override the kubectl image; reaper 5.39 (Q4) needs the chart default alpine/kubectl (busybox ash with pipefail), bitnamilegacy/kubectl made the pod crash with "set: Illegal option -o pipefail"
