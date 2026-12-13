@@ -1,0 +1,1 @@
+Fixed: checksums of libpq5 and postgresql-17-repmgr in the offline postgresql group_vars (swapped in the PostgreSQL 18.3 libpq5 bump)

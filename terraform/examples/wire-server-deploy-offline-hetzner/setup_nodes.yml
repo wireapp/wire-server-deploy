@@ -8,12 +8,61 @@
         timeout: 300
         delay: 5
 
+    # Hetzner hot-plugs the private NIC after boot (cloud-init-hotplugd writes the
+    # netplan entry, systemd-networkd runs DHCP). In CI this sometimes leaves the
+    # interface without an IPv4 address, so on timeout: dump the network state,
+    # re-run the interface setup and wait again.
     - name: Wait until adminhost private IP is reachable from public adminhost
-      wait_for:
-        host: "{{ hostvars['adminhost_local'].ansible_host }}"
-        port: 22
-        timeout: 300
-        delay: 5
+      block:
+        - name: Wait for adminhost private IP
+          wait_for:
+            host: "{{ hostvars['adminhost_local'].ansible_host }}"
+            port: 22
+            timeout: 180
+            delay: 5
+      rescue:
+        - name: Collect private network diagnostics
+          shell: |
+            set -x
+            ip -br link
+            ip -br addr
+            ip route
+            networkctl list --no-pager
+            networkctl status {{ private_interface }} --no-pager
+            cat /etc/netplan/*.yaml
+            cloud-init status --long
+            journalctl -b --no-pager | grep -iE '{{ private_interface }}|eth1|hotplug' | tail -40
+          register: private_net_diag
+          changed_when: false
+          failed_when: false
+
+        - name: Show private network diagnostics
+          debug:
+            var: private_net_diag.stdout_lines + private_net_diag.stderr_lines
+
+        - name: Re-run private interface setup
+          shell: |
+            set -x
+            netplan apply
+            networkctl reconfigure {{ private_interface }}
+            sleep 10
+            if ! ip -4 -o addr show {{ private_interface }} | grep -q inet; then
+              timeout 60 dhclient -1 -v {{ private_interface }}
+            fi
+            ip -br addr show {{ private_interface }}
+          register: private_net_fix
+          failed_when: false
+
+        - name: Show private interface setup result
+          debug:
+            var: private_net_fix.stdout_lines + private_net_fix.stderr_lines
+
+        - name: Wait for adminhost private IP after re-running the interface setup
+          wait_for:
+            host: "{{ hostvars['adminhost_local'].ansible_host }}"
+            port: 22
+            timeout: 180
+            delay: 5
 
 - name: Setup adminhost with dnsmasq and Docker
   hosts: adminhost_local
