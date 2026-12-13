@@ -97,6 +97,37 @@ resource "random_pet" "main" {
   depends_on = [null_resource.deployment_info]
 }
 
+# Hetzner sometimes attaches the private network NIC a few seconds after
+# cloud-init has written the network config, which then only covers eth0; the
+# late NIC stays down without an IP (seen in CI: "eth1 renamed to enp7s0" after
+# networkd started, networkctl "unmanaged"). Give networkd a DHCP rule for any
+# en* NIC (the public NIC is always renamed to eth0), so it configures the
+# private NIC whenever it appears, at boot or hotplugged.
+locals {
+  private_network_user_data = <<-EOT
+    #cloud-config
+    write_files:
+      - path: /etc/netplan/60-private-network.yaml
+        permissions: "0600"
+        content: |
+          network:
+            version: 2
+            ethernets:
+              private:
+                match:
+                  name: "en*"
+                dhcp4: true
+                # Never compete with eth0's default route (metric 100) or its DNS.
+                dhcp4-overrides:
+                  route-metric: 1000
+                  use-dns: false
+    runcmd:
+      - netplan generate
+      - networkctl reload
+      - for l in /sys/class/net/en*; do [ -e "$l" ] && networkctl reconfigure "$(basename "$l")"; done; true
+  EOT
+}
+
 resource "hcloud_network" "main" {
   name     = "main-${random_pet.main.id}"
   ip_range = cidrsubnet(local.rfc1918_cidr, 8, 1)
@@ -132,6 +163,7 @@ resource "hcloud_server" "adminhost" {
   location    = var.location
   name        = "adminhost-${random_pet.adminhost.id}"
   image       = "ubuntu-22.04"
+  user_data   = local.private_network_user_data
   ssh_keys    = local.ssh_keys
   server_type = var.small_server_type
   network {
@@ -155,6 +187,7 @@ resource "hcloud_server" "assethost" {
   location    = var.location
   name        = "assethost-${random_pet.assethost.id}"
   image       = "ubuntu-22.04"
+  user_data   = local.private_network_user_data
   ssh_keys    = local.ssh_keys
   server_type = var.small_server_type
   public_net {
@@ -183,6 +216,7 @@ resource "hcloud_server" "kubenode" {
   location    = var.location
   name        = "kubenode-${random_pet.kubenode[count.index].id}"
   image       = "ubuntu-22.04"
+  user_data   = local.private_network_user_data
   ssh_keys    = local.ssh_keys
   server_type = var.medium_server_type
   public_net {
@@ -211,6 +245,7 @@ resource "hcloud_server" "datanode" {
   location    = var.location
   name        = "datanode-${random_pet.datanode[count.index].id}"
   image       = "ubuntu-22.04"
+  user_data   = local.private_network_user_data
   ssh_keys    = local.ssh_keys
   server_type = var.medium_server_type
   public_net {
