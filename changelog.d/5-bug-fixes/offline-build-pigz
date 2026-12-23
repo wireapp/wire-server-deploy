@@ -1,0 +1,1 @@
+Changed: offline builds compress assets.tgz with pigz (parallel gzip, same format) instead of single-threaded gzip
