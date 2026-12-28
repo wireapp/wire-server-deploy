@@ -30,8 +30,7 @@ DELETED_CHARTS="aws-ingress,aws-storage,calling-test,demo-smtp,elasticsearch-cur
 # images can't be determined:
 # - elasticsearch-migrate: only for manual index migrations; its default image tag
 #   is `do-not-use`
-# - wire-ingress: needs an Envoy Gateway, which is not bundled, and Kubernetes >= 1.33
-UNSUPPORTED_CHARTS="elasticsearch-migrate,wire-ingress"
+UNSUPPORTED_CHARTS="elasticsearch-migrate"
 
 # Parse the arguments
 for arg in "$@"
