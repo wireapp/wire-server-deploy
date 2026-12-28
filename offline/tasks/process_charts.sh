@@ -36,6 +36,7 @@ fi
 
 echo "Processing Helm charts in ${OUTPUT_DIR} with VALUES_TYPE=${VALUES_TYPE}"
 
+TASKS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HELM_IMAGE_TREE_FILE="${OUTPUT_DIR}/versions/helm_image_tree.json"
 
 # Check if IMAGE_EXCLUDE_LIST is set, otherwise use a default pattern that matches nothing
@@ -47,7 +48,7 @@ echo "Excluding images matching the pattern: $EXCLUDE_PATTERN"
 # containers (e.g. `quay.io_wire_galley-integration_4.22.0`.)
 for chartPath in "${OUTPUT_DIR}"/charts/*; do
   echo "$chartPath"
-done | list-helm-containers VALUES_DIR="${OUTPUT_DIR}"/values HELM_IMAGE_TREE_FILE="$HELM_IMAGE_TREE_FILE" VALUES_TYPE="$VALUES_TYPE" | grep -v "\-integration:" > "${OUTPUT_DIR}"/images
+done | list-helm-containers VALUES_DIR="${OUTPUT_DIR}"/values HELM_IMAGE_TREE_FILE="$HELM_IMAGE_TREE_FILE" VALUES_TYPE="$VALUES_TYPE" ANNOTATED_IMAGE_IGNORE_FILE="${TASKS_DIR}/annotated-images-ignore.txt" | grep -v "\-integration:" > "${OUTPUT_DIR}"/images
 
 # Omit integration test
 # containers (e.g. `quay.io_wire_galley-integration_4.22.0`.)

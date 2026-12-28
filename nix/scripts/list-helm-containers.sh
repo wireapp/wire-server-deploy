@@ -3,18 +3,55 @@
 # It will invoke helm template on each of them, passing in values from our
 # examples in values/, and obtain the list of container images for each of
 # those.
-# In cases where no container image tag has been specified, it'll use `latest`.
+# Images a chart declares in its `helm.sh/images` annotation (HIP-15), including
+# those of its subcharts, are added too: these also cover optional features which
+# our example values leave disabled. ANNOTATED_IMAGE_IGNORE_FILE lists annotated
+# images we do not want.
 # The list is sorted and deduplicated, then printed to stdout.
+#
+# Exits non-zero (after processing all charts) if a chart can't be rendered or uses
+# an image with a `latest` tag, because its images would be missing in the bundle.
 set -euo pipefail
 
 VALUES_DIR=""
 HELM_IMAGE_TREE_FILE=""
 VALUES_TYPE=""
+ANNOTATED_IMAGE_IGNORE_FILE=""
 
 # Extract images using yq-go (v4+) syntax
 # Note: This requires yq-go to be in PATH (see default.nix)
 extract_images() {
   yq eval '.. | select(has("image")) | .image' "$1" 2>/dev/null || true
+}
+
+# Succeeds if the chart itself has a HIP-15 annotation (an empty list counts:
+# "this chart has no images").
+has_images_annotation() {
+  [[ "$(yq eval '.annotations | has("helm.sh/images")' "$1/Chart.yaml" 2>/dev/null)" == "true" ]]
+}
+
+# Print the images from the HIP-15 annotations of a chart and its subcharts.
+annotated_images() {
+  local chart_yaml annotation
+  while IFS= read -r chart_yaml; do
+    annotation=$(yq eval '.annotations["helm.sh/images"] // ""' "$chart_yaml")
+    [[ -z "$annotation" ]] && continue
+    yq eval '.[].image' - <<< "$annotation"
+  done < <(find "$1" -name Chart.yaml | sort)
+}
+
+# docker.io/library/alpine:3 and alpine:3 are the same image
+normalize_images() {
+  sed -E 's#^docker\.io/##; s#^library/##'
+}
+
+# Drop images matching a pattern in ANNOTATED_IMAGE_IGNORE_FILE.
+filter_ignored() {
+  if [[ -n "$ANNOTATED_IMAGE_IGNORE_FILE" ]]; then
+    grep -vE -f <(grep -vE '^[[:space:]]*(#|$)' "$ANNOTATED_IMAGE_IGNORE_FILE") || true
+  else
+    cat
+  fi
 }
 
 # Parse the arguments
@@ -30,6 +67,9 @@ do
     VALUES_TYPE=*)
       VALUES_TYPE="${arg#*=}"
       ;;
+    ANNOTATED_IMAGE_IGNORE_FILE=*)
+      ANNOTATED_IMAGE_IGNORE_FILE="${arg#*=}"
+      ;;
     *)
       echo "Unknown argument: $arg" >&2
       exit 1
@@ -39,7 +79,12 @@ done
 
 if [[ -z "$VALUES_DIR" || -z "$HELM_IMAGE_TREE_FILE" || -z "$VALUES_TYPE" ]]; then
   echo "Error: VALUES_DIR, HELM_IMAGE_TREE_FILE and VALUES_TYPE must be provided." >&2
-  echo "Usage: $0 VALUES_DIR=<path> HELM_IMAGE_TREE_FILE=<file> [VALUES_TYPE=<type>]" >&2
+  echo "Usage: $0 VALUES_DIR=<path> HELM_IMAGE_TREE_FILE=<file> VALUES_TYPE=<type> [ANNOTATED_IMAGE_IGNORE_FILE=<file>]" >&2
+  exit 1
+fi
+
+if [[ -n "$ANNOTATED_IMAGE_IGNORE_FILE" && ! -r "$ANNOTATED_IMAGE_IGNORE_FILE" ]]; then
+  echo "Error: cannot read ANNOTATED_IMAGE_IGNORE_FILE $ANNOTATED_IMAGE_IGNORE_FILE" >&2
   exit 1
 fi
 
@@ -59,9 +104,8 @@ append_chart_entry() {
   echo "$updated_content" | jq '.' > "$json_file"
 }
 
-# Some of these images don't contain a "latest" tag. We don't to download /ALL/
-# of them, but only :latest in that case - it's bad enough there's no proper
-# versioning here.
+# Images need an explicit tag or digest. Images tagged `latest` are left out here
+# and reported as a failure at the end.
 function optionally_complain() {
   while IFS= read -r image; do
     if [[ $image =~ ":latest" ]]; then
@@ -78,6 +122,7 @@ function optionally_complain() {
 }
 
 images=""
+failures=()
 # For each helm chart passed in from stdin, use the example values to
 # render the charts, and assemble the list of images this would fetch.
 chart_count=0
@@ -122,7 +167,15 @@ while IFS= read -r chart; do
   set -e  # Re-enable exit on error
 
   if [[ $helm_exit_code -ne 0 ]]; then
-    echo "ERROR: Failed to process chart $(basename $chart)" >&2
+    # Without values, many charts refuse to render. That's fine if the chart lists
+    # its images itself. With a values file, the values are broken, or may override
+    # images, so the annotation is not enough.
+    if [[ -z "$values_file" ]] && has_images_annotation "$chart"; then
+      echo "WARNING: Failed to render chart $(basename "$chart") without values, using its helm.sh/images annotation only" >&2
+    else
+      echo "ERROR: Failed to process chart $(basename $chart)" >&2
+      failures+=("$(basename "$chart"): helm template failed (values file: ${values_file:-none})")
+    fi
     echo "Chart path: $chart" >&2
     echo "Values file: ${values_file:-none}" >&2
     echo "Secrets file: ${secrets_file:-none}" >&2
@@ -133,6 +186,22 @@ while IFS= read -r chart; do
   fi
 
   rm -f "$temp_helm_output"
+
+  # Add annotated images that were not rendered
+  annotated=$(annotated_images "$chart" | filter_ignored)
+  if [[ -n "$annotated" ]]; then
+    rendered_normalized=$(normalize_images <<< "$raw_images")
+    while IFS= read -r image; do
+      if ! grep -qxF "$(normalize_images <<< "$image")" <<< "$rendered_normalized"; then
+        echo "Adding image from chart annotation: $image" >&2
+        raw_images+=$'\n'"$image"
+      fi
+    done < <(sort -u <<< "$annotated")
+  fi
+
+  while IFS= read -r image; do
+    failures+=("$(basename "$chart"): image $image has a latest tag")
+  done < <(grep ':latest' <<< "$raw_images" | sort -u)
 
   # Process extracted images
   if [[ -n "$raw_images" ]]; then
@@ -149,3 +218,10 @@ while IFS= read -r chart; do
   fi
 done
 echo -e "$images" | grep . | sort -u || true
+
+if [[ ${#failures[@]} -gt 0 ]]; then
+  echo "ERROR: the image list is incomplete:" >&2
+  printf '  - %s\n' "${failures[@]}" >&2
+  echo "Add or fix values/<chart>/${VALUES_TYPE}-values.example.yaml, or exclude the chart from the build." >&2
+  exit 1
+fi

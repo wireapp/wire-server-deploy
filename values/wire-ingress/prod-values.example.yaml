@@ -1,0 +1,45 @@
+# Gateway API based alternative to nginx-ingress-services. Not deployed by default.
+# Requirements which are NOT part of the offline bundle: Kubernetes >= 1.33 and an
+# installed Envoy Gateway (https://gateway.envoyproxy.io) including its CRDs.
+# Do not install it next to nginx-ingress-services in the same namespace: both
+# create the same services (e.g. webapp-http).
+gateway:
+  # CHANGEME-PROD: name of the GatewayClass of your Envoy Gateway installation
+  className: envoy-gateway
+  listeners:
+    https:
+      # CHANGEME-PROD: must cover all domains in config.dns below
+      hostname: "*.example.com"
+
+teamSettings:
+  enabled: true
+accountPages:
+  enabled: true
+
+tls:
+  # NOTE: enable to automate certificate issuing with jetstack/cert-manager instead of
+  #       providing your own certs in secrets.yaml. Cert-manager needs to be installed
+  #       beforehand. Its default solver also needs gateway.listeners.http.enabled.
+  useCertManager: false
+  issuer:
+    kind: ClusterIssuer
+certManager:
+  inTestMode: false
+  # CHANGEME-PROD: required, if certificate manager is used; set to receive cert expiration
+  #                notice and other Letsencrypt related notification
+  certmasterEmail:
+
+# CHANGEME-PROD: These values should be adjusted on a per installation basis
+config:
+  dns:
+    https: nginz-https.example.com
+    ssl: nginz-ssl.example.com
+    webapp: webapp.example.com
+    fakeS3: assets.example.com
+    teamSettings: teams.example.com
+    accountPages: account.example.com
+
+service:
+  s3:
+    externalPort: 9000
+    serviceName: minio-external

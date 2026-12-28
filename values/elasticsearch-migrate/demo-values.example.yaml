@@ -1,0 +1,23 @@
+# One-off jobs to create a new search index and fill it from Cassandra, e.g. to move
+# from Elasticsearch to OpenSearch. Not needed for normal operation, and not deployed
+# by default.
+#
+# Installing the chart creates the index. Setting runReindex to true also starts the
+# job which fills it.
+runReindex: false
+# 'reindex' for an index on the same Elasticsearch/OpenSearch host,
+# 'migrate-data' for a different host
+reindexType: reindex
+
+elasticsearch:
+  # CHANGEME-PROD: host of the Elasticsearch/OpenSearch to create the new index on
+  host: elasticsearch-ephemeral
+  # Must differ from the index in use (default: directory)
+  index: directory_new
+cassandra:
+  host: cassandra-ephemeral
+
+image:
+  # Has to match the wire-server version. Set by the offline build to the version
+  # of the bundled wire-server chart.
+  tag: BUNDLED_BRIG_INDEX_TAG
