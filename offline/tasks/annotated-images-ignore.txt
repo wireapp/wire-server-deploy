@@ -1,0 +1,21 @@
+# Images that charts list in their `helm.sh/images` annotation, but which are not
+# added to the offline bundles. One extended regular expression per line.
+#
+# This only applies to images found in annotations. Images rendered with our
+# example values are always bundled.
+
+# integration tests
+-integration:
+/wire/integration:
+
+# optional wire-server components, disabled in our example values
+/wire/legalhold:
+/wire/mlsstats:
+/wire/nginz_disco:
+/wire/proxy:
+
+# optional redis metrics sidecar
+/redis_exporter:
+
+# optional bootstrap job of step-certificates
+/step-ca-bootstrap:

@@ -1,0 +1,2 @@
+Changed: offline builds fail if a chart cannot be rendered or uses an image tagged `latest`, instead of silently leaving its images out of the bundle. The charts elasticsearch-migrate and wire-ingress are no longer bundled.
+Added: offline bundles include images listed in the `helm.sh/images` annotation (HIP-15) of the charts, e.g. the coturn images needed for TLS and federation.
