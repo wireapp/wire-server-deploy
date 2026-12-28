@@ -5,7 +5,7 @@ set -euo pipefail
 OUTPUT_DIR=""
 # build.json to source chart versions from; override with the WIRE_BUILD=<url>
 # argument or the WIRE_BUILD environment variable
-WIRE_BUILD="${WIRE_BUILD:-https://raw.githubusercontent.com/wireapp/wire-builds/refs/heads/2026-q4-from-rm/build.json}"
+WIRE_BUILD="${WIRE_BUILD:-https://raw.githubusercontent.com/wireapp/wire-builds/refs/heads/release-manager/enterprise-2026.11.2/build.json}"
 # base build.json for charts missing in WIRE_BUILD (e.g. the 2026-q4-from-rm
 # build.json only lists Wire charts, not cert-manager, databases-ephemeral,
 # postgresql, ...). WIRE_BUILD wins for charts listed in both. Override with
