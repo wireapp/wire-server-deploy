@@ -1,3 +1,3 @@
-Changed: offline builds fail if a chart cannot be rendered or uses an image tagged `latest`, instead of silently leaving its images out of the bundle. The chart elasticsearch-migrate is no longer bundled.
+Changed: offline builds fail if a chart cannot be rendered or uses an image tagged `latest`, instead of silently leaving its images out of the bundle.
 Added: offline bundles include images listed in the `helm.sh/images` annotation (HIP-15) of the charts, e.g. the coturn images needed for TLS and federation.
-Added: example values for the wire-ingress chart. It needs Kubernetes >= 1.33 and Envoy Gateway, which are not part of the bundle.
+Added: example values for the charts elasticsearch-migrate and wire-ingress. wire-ingress needs Kubernetes >= 1.33 and Envoy Gateway, which are not part of the bundle.

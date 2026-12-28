@@ -26,11 +26,6 @@ HELM_CHART_EXCLUDE_LIST="inbucket,wire-server-enterprise,demo-smtp"
 # rabbitmq is deleted there too, but the demo still deploys it in-cluster, so
 # the builds that do not need it exclude it themselves.
 DELETED_CHARTS="aws-ingress,aws-storage,calling-test,demo-smtp,elasticsearch-curator,fake-aws,fluent-bit,kibana,outlook-addin"
-# Charts nothing in this repo deploys and which have no example values, so their
-# images can't be determined:
-# - elasticsearch-migrate: only for manual index migrations; its default image tag
-#   is `do-not-use`
-UNSUPPORTED_CHARTS="elasticsearch-migrate"
 
 # Parse the arguments
 for arg in "$@"
@@ -66,7 +61,7 @@ fi
 
 echo "Pulling Helm charts in $OUTPUT_DIR"
 
-HELM_CHART_EXCLUDE_LIST=$(echo "${HELM_CHART_EXCLUDE_LIST},${DELETED_CHARTS},${UNSUPPORTED_CHARTS}" | jq -R 'split(",") | map(select(. != "")) | unique')
+HELM_CHART_EXCLUDE_LIST=$(echo "${HELM_CHART_EXCLUDE_LIST},${DELETED_CHARTS}" | jq -R 'split(",") | map(select(. != "")) | unique')
 echo "Excluding following charts from the release: $HELM_CHART_EXCLUDE_LIST"
 
 wire_build_chart_release () {
