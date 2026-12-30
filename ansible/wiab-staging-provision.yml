@@ -172,11 +172,16 @@
         get_checksum: False
       register: artifact_folder_content_check
 
+    # Not the unarchive module: it reads the whole archive several times (list,
+    # compare, extract), which takes minutes for a bundle of this size.
     - name: unpack wire-server-deploy archive
-      unarchive:
-        src: "{{ deploy_dir }}-static-{{ artifact_hash }}.tgz"
-        dest: "{{ deploy_dir }}"
-        remote_src: yes
+      command:
+        argv:
+          - tar
+          - -xzf
+          - "{{ deploy_dir }}-static-{{ artifact_hash }}.tgz"
+          - -C
+          - "{{ deploy_dir }}"
       when: not artifact_folder_content_check.stat.exists
 
     - name: check if ubuntu img exists

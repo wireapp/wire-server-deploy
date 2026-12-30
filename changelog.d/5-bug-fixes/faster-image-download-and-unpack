@@ -1,0 +1,1 @@
+Changed: create-container-dump downloads container images in parallel (`IMAGE_DOWNLOAD_JOBS`, default 4), and the wiab-demo and wiab-staging playbooks unpack the bundle with `tar` instead of the slower `unarchive` module
