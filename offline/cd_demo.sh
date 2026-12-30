@@ -27,6 +27,7 @@ SERVER_TYPES=("cpx62" "ccx43")
 # Retry configuration
 RETRY_DELAY=30
 APPLY_TIMEOUT_SECONDS=300
+SSH_WAIT_SECONDS=300
 
 
 function cleanup {
@@ -43,6 +44,28 @@ function persist_terraform_vars {
 	printf '{\n  "location": "%s",\n  "server_type": "%s"\n}\n' \
 		"$location" \
 		"$server_type" > "$TF_VARS_FILE"
+}
+
+# A new VM refuses SSH connections until it has booted. ConnectionAttempts
+# doesn't cover that: refused attempts only take about 1s each.
+function wait_for_ssh {
+	local target="$1"
+	local key_file="$2"
+	local start=$SECONDS
+	local error
+
+	echo "Waiting up to ${SSH_WAIT_SECONDS}s for SSH on ${target}..."
+	# Don't record the host key here, that is left to the first real connection.
+	until error=$(ssh -oBatchMode=yes -oConnectTimeout=10 -oLogLevel=ERROR \
+		-oStrictHostKeyChecking=no -oUserKnownHostsFile=/dev/null \
+		-i "$key_file" "$target" true 2>&1 </dev/null); do
+		if [[ $((SECONDS - start)) -ge $SSH_WAIT_SECONDS ]]; then
+			echo "ERROR: no SSH connection to ${target} after $((SECONDS - start))s: ${error}" >&2
+			return 1
+		fi
+		sleep 3
+	done
+	echo "SSH is ready after $((SECONDS - start))s"
 }
 
 cd "$TF_DIR"
@@ -124,6 +147,8 @@ chmod 400 "${INVENTORY_DIR}/ssh_private_key"
 
 # clean old host verification keys to avoid SSH issues
 ssh-keygen -R "$host" || true
+
+wait_for_ssh "root@$host" "${INVENTORY_DIR}/ssh_private_key"
 
 # create demo user on the remote host
 ssh -v -oStrictHostKeyChecking=accept-new -oConnectionAttempts=10 -i "${INVENTORY_DIR}/ssh_private_key" "root@$host" \

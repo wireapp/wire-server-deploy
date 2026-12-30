@@ -1,0 +1,1 @@
+Fixed: the demo CD run (`offline/cd_demo.sh`) waits up to 5 minutes for SSH on the new VM instead of failing when the VM takes longer to boot
