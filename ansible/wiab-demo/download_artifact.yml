@@ -41,11 +41,16 @@
       get_checksum: False
     register: artifact_folder_content_check
 
+  # Not the unarchive module: it reads the whole archive several times (list,
+  # compare, extract), which takes minutes for a bundle of this size.
   - name: Unpack wire-server-deploy archive, will take a few mins - grab a coffee
-    unarchive:
-      src: "{{ ansible_user_dir }}/wire-server-deploy-static-demo-{{ artifact_hash }}.tgz"
-      dest: "{{ ansible_user_dir }}/wire-server-deploy"
-      remote_src: yes
+    command:
+      argv:
+        - tar
+        - -xzf
+        - "{{ ansible_user_dir }}/wire-server-deploy-static-demo-{{ artifact_hash }}.tgz"
+        - -C
+        - "{{ ansible_user_dir }}/wire-server-deploy"
     when: not artifact_folder_content_check.stat.exists
 
   - name: Ensure directory exists and set permissions
